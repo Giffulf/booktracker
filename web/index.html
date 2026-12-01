@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Book Tracker — Библиотека</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    input, button { padding: 8px 10px; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 8px; border-bottom: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+  <h1>Book Tracker</h1>
+
+  <form method="POST" action="/books">
+    <input type="text" name="title" placeholder="Название книги" required />
+    <input type="text" name="author" placeholder="Автор" required />
+    <input type="number" name="year" placeholder="Год" value="2020" required />
+    <button type="submit">Добавить</button>
+  </form>
+
+  <h2>Список книг</h2>
+  <ul>
+    {{BOOKS_ITEMS}}
+  </ul>
+</body>
+</html>

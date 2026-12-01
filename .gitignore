@@ -1,0 +1,23 @@
+# Бинарники
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+booktracker
+booktracker.exe
+
+# Результаты тестов и покрытия
+*.test
+*.out
+coverage.html
+
+# Файлы VS Code 
+.vscode/
+
+# Файлы ОС
+.DS_Store
+Thumbs.db
+
+# Локальные логи
+*.log
