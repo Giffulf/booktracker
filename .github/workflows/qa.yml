@@ -1,0 +1,31 @@
+name: QA Pipeline
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+
+jobs:
+  qa-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: go.sum
+
+      - name: Verify dependencies
+        run: go mod download
+
+      - name: Run Unit and Integration tests
+        run: go test -v -race ./internal/...
+
+      - name: Run E2E tests
+        run: go test -v -run TestAddBookFormAndCheckListE2E .
+
+      - name: Run full test suite with coverage
+        run: go test -cover ./...
