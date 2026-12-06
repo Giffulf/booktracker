@@ -9,14 +9,14 @@ import (
 
 var ErrNotFound = errors.New("книга не найдена")
 
-// потокобезопасное хранилище книг в оперативной памяти.
+// MemoryStore — потокобезопасное хранилище книг в оперативной памяти.
 type MemoryStore struct {
 	mu     sync.Mutex
 	nextID int
 	books  []core.Book
 }
 
-// создаёт пустое хранилище.
+// NewMemoryStore создаёт пустое хранилище.
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		nextID: 1,
@@ -24,15 +24,21 @@ func NewMemoryStore() *MemoryStore {
 	}
 }
 
-// Add добавляет книгу и присваивает ей уникальный ID.
-func (s *MemoryStore) Add(b core.Book) core.Book {
+// Add добавляет книгу, если такой ещё нет в хранилище, и присваивает ей уникальный ID.
+func (s *MemoryStore) Add(b core.Book) (core.Book, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	for _, existing := range s.books {
+		if core.IsSameBook(existing, b) {
+			return core.Book{}, core.ErrDuplicateBook
+		}
+	}
 
 	b.ID = s.nextID
 	s.nextID++
 	s.books = append(s.books, b)
-	return b
+	return b, nil
 }
 
 // List возвращает книги с учётом фильтра по строке поиска и статусу.

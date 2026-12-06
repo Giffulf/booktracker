@@ -16,9 +16,10 @@ var (
 	ErrInvalidYear     = errors.New("некорректный год издания")
 	ErrAlreadyBorrowed = errors.New("книга уже выдана")
 	ErrNotBorrowed     = errors.New("книга не числится выданной")
+	ErrDuplicateBook   = errors.New("такая книга уже существует в библиотеке")
 )
 
-// описывает книгу в библиотеке.
+// Book описывает книгу в библиотеке.
 type Book struct {
 	ID     int    `json:"id"`
 	Title  string `json:"title"`
@@ -27,16 +28,21 @@ type Book struct {
 	Status string `json:"status"`
 }
 
-// убирает пробелы по краям и сжимает множественные пробелы внутри.
-// ошибка 1: убираются только пробелы по краям, внутренние множественные пробелы не сжимаются в один.
-func NormalizeTitle(raw string) string {
-	return strings.TrimSpace(raw)
+// collapseSpaces убирает пробелы по краям и сжимает множественные пробельные символы в один пробел.
+func collapseSpaces(raw string) string {
+	parts := strings.Fields(strings.TrimSpace(raw))
+	return strings.Join(parts, " ")
 }
 
-// проверяет входные данные и создаёт новую книгу со статусом "available".
+// NormalizeTitle нормализует название книги: убирает крайние и сжимает внутренние пробелы.
+func NormalizeTitle(raw string) string {
+	return collapseSpaces(raw)
+}
+
+// ValidateAndBuildBook проверяет входные данные и создаёт новую книгу со статусом "available".
 func ValidateAndBuildBook(title, author string, year int) (Book, error) {
 	normTitle := NormalizeTitle(title)
-	normAuthor := strings.TrimSpace(author)
+	normAuthor := collapseSpaces(author)
 
 	if normTitle == "" {
 		return Book{}, ErrEmptyTitle
@@ -56,14 +62,27 @@ func ValidateAndBuildBook(title, author string, year int) (Book, error) {
 	}, nil
 }
 
-// переводит книгу в статус "borrowed".
-// ошибка 2: отсутствует проверка if b.Status == StatusBorrowed, поэтому книгу можно выдать повторно.
+// IsSameBook проверяет, совпадают ли две книги по названию и автору
+// с учётом нормализации пробелов и регистра символов.
+func IsSameBook(a, b Book) bool {
+	titleA := strings.ToLower(collapseSpaces(a.Title))
+	titleB := strings.ToLower(collapseSpaces(b.Title))
+	authorA := strings.ToLower(collapseSpaces(a.Author))
+	authorB := strings.ToLower(collapseSpaces(b.Author))
+
+	return titleA == titleB && authorA == authorB
+}
+
+// Borrow переводит книгу в статус "borrowed", если она ещё не выдана.
 func Borrow(b Book) (Book, error) {
+	if b.Status == StatusBorrowed {
+		return b, ErrAlreadyBorrowed
+	}
 	b.Status = StatusBorrowed
 	return b, nil
 }
 
-// возвращает книгу в библиотеку (статус "available").
+// ReturnBook возвращает книгу в библиотеку (статус "available").
 func ReturnBook(b Book) (Book, error) {
 	if b.Status != StatusBorrowed {
 		return b, ErrNotBorrowed
@@ -72,15 +91,18 @@ func ReturnBook(b Book) (Book, error) {
 	return b, nil
 }
 
-// проверяет, подходит ли книга под поисковый запрос и фильтр по статусу.
+// MatchesFilter проверяет, подходит ли книга под поисковый запрос и фильтр по статусу.
 func MatchesFilter(b Book, query, status string) bool {
 	if status != "" && status != "all" && b.Status != status {
 		return false
 	}
-	q := strings.TrimSpace(query)
+
+	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return true
 	}
-	// ошибка 3: поиск чувствителен к регистру (нет приведения к нижнему регистру).
-	return strings.Contains(b.Title, q) || strings.Contains(b.Author, q)
+
+	titleLower := strings.ToLower(b.Title)
+	authorLower := strings.ToLower(b.Author)
+	return strings.Contains(titleLower, q) || strings.Contains(authorLower, q)
 }
