@@ -23,7 +23,6 @@ func TestAddBookFormAndCheckListE2E(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	// Отправляем форму добавления книги (включая потенциально опасную строку с <script>)
 	formData := url.Values{
 		"title":  {"<script>alert(1)</script>Чистый код"},
 		"author": {"Роберт Мартин"},
@@ -46,17 +45,14 @@ func TestAddBookFormAndCheckListE2E(t *testing.T) {
 	}
 	htmlStr := string(htmlBytes)
 
-	// Проверяем, что название появилось в списке
 	if !strings.Contains(htmlStr, "Чистый код") {
 		t.Fatalf("добавленная книга не найдена на странице:\n%s", htmlStr)
 	}
 
-	// Проверяем, что служебная метка [available] не отображается в списке на странице
 	if strings.Contains(htmlStr, "[available]") {
 		t.Fatalf("на странице не должно отображаться [available]:\n%s", htmlStr)
 	}
 
-	// Парсим HTML-дерево и проверяем, что <script> НЕ появился как отдельный элемент <script>
 	doc, err := html.Parse(strings.NewReader(htmlStr))
 	if err != nil {
 		t.Fatalf("ошибка парсинга HTML: %v", err)
