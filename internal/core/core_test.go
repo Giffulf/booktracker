@@ -128,3 +128,16 @@ func TestMatchesFilter(t *testing.T) {
 		})
 	}
 }
+
+func TestIsSameBook(t *testing.T) {
+	b1 := Book{Title: "Война и мир", Author: "Лев Толстой", Year: 1869}
+	b2 := Book{Title: "  война   и   мир ", Author: "лев толстой", Year: 1980}
+	b3 := Book{Title: "Анна Каренина", Author: "Лев Толстой", Year: 1877}
+
+	if !IsSameBook(b1, b2) {
+		t.Fatalf("ожидалось, что книги %+v и %+v будут распознаны как дубликат", b1, b2)
+	}
+	if IsSameBook(b1, b3) {
+		t.Fatalf("ожидалось, что книги %+v и %+v будут считаться разными", b1, b3)
+	}
+}

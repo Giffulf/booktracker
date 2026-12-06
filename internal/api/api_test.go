@@ -31,7 +31,7 @@ func TestBooksAPIFlow(t *testing.T) {
 	srv := setupServer(t)
 	client := srv.Client()
 
-	// создание книги >> 201 Created
+	// 1. Создание книги -> 201 Created
 	body := []byte(`{"title":"Война и мир","author":"Лев Толстой","year":1869}`)
 	resp, err := client.Post(srv.URL+"/api/books", "application/json", bytes.NewReader(body))
 	if err != nil {
@@ -51,7 +51,17 @@ func TestBooksAPIFlow(t *testing.T) {
 		t.Fatalf("неожиданная книга: %+v", created)
 	}
 
-	// некорректные данные >> 400 Bad Request
+	// 2. Попытка добавить дубликат книги -> 409 Conflict
+	dupResp, err := client.Post(srv.URL+"/api/books", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("ошибка POST /api/books (дубликат): %v", err)
+	}
+	defer dupResp.Body.Close()
+	if dupResp.StatusCode != http.StatusConflict {
+		t.Fatalf("ожидался статус 409 при добавлении дубликата, получен %d", dupResp.StatusCode)
+	}
+
+	// 3. Некорректные данные -> 400 Bad Request
 	badBody := []byte(`{"title":"","author":"Автор","year":2020}`)
 	badResp, err := client.Post(srv.URL+"/api/books", "application/json", bytes.NewReader(badBody))
 	if err != nil {
@@ -62,7 +72,7 @@ func TestBooksAPIFlow(t *testing.T) {
 		t.Fatalf("ожидался статус 400, получен %d", badResp.StatusCode)
 	}
 
-	// поиск без учёта регистра через GET /api/books?q=война >> 200 OK
+	// 4. Поиск без учёта регистра через GET /api/books?q=война -> 200 OK
 	listResp, err := client.Get(srv.URL + "/api/books?q=%D0%B2%D0%BE%D0%B9%D0%BD%D0%B0")
 	if err != nil {
 		t.Fatalf("ошибка GET /api/books: %v", err)
@@ -80,7 +90,7 @@ func TestBooksAPIFlow(t *testing.T) {
 		t.Fatalf("ожидалась 1 книга 'Война и мир', получено: %+v", found)
 	}
 
-	// первая выдача книги >> 200 OK
+	// 5. Первая выдача книги -> 200 OK
 	borrowURL := fmt.Sprintf("%s/api/books/%d/borrow", srv.URL, created.ID)
 	req1, _ := http.NewRequest(http.MethodPatch, borrowURL, nil)
 	borrowResp1, err := client.Do(req1)
@@ -92,7 +102,7 @@ func TestBooksAPIFlow(t *testing.T) {
 		t.Fatalf("ожидался статус 200 при первой выдаче, получен %d", borrowResp1.StatusCode)
 	}
 
-	// повторная выдача уже выданной книги >> 409 Conflict
+	// 6. Повторная выдача уже выданной книги -> 409 Conflict
 	req2, _ := http.NewRequest(http.MethodPatch, borrowURL, nil)
 	borrowResp2, err := client.Do(req2)
 	if err != nil {

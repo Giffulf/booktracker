@@ -51,8 +51,12 @@ func TestAddBookFormAndCheckListE2E(t *testing.T) {
 		t.Fatalf("добавленная книга не найдена на странице:\n%s", htmlStr)
 	}
 
-	// Парсим HTML-дерево и проверяем, что <script> НЕ появился как отдельный элемент <script>,
-	// а остался внутри текстового узла элемента <li>.
+	// Проверяем, что служебная метка [available] не отображается в списке на странице
+	if strings.Contains(htmlStr, "[available]") {
+		t.Fatalf("на странице не должно отображаться [available]:\n%s", htmlStr)
+	}
+
+	// Парсим HTML-дерево и проверяем, что <script> НЕ появился как отдельный элемент <script>
 	doc, err := html.Parse(strings.NewReader(htmlStr))
 	if err != nil {
 		t.Fatalf("ошибка парсинга HTML: %v", err)
