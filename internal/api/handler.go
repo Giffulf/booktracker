@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"strconv"
@@ -13,13 +14,13 @@ import (
 	"booktracker/internal/store"
 )
 
-// хранит зависимости HTTP-слоя.
+// Handler хранит зависимости HTTP-слоя.
 type Handler struct {
 	store    *store.MemoryStore
 	htmlPath string
 }
 
-// создаёт новый HTTP-обработчик.
+// NewHandler создаёт новый HTTP-обработчик.
 func NewHandler(st *store.MemoryStore, htmlPath string) *Handler {
 	return &Handler{
 		store:    st,
@@ -27,7 +28,7 @@ func NewHandler(st *store.MemoryStore, htmlPath string) *Handler {
 	}
 }
 
-// регистрирует маршруты API и веб-страницы.
+// RegisterRoutes регистрирует маршруты API и веб-страницы.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /", h.handlePage)
 	mux.HandleFunc("POST /books", h.handleFormCreateBook)
@@ -56,7 +57,16 @@ func (h *Handler) handleCreateBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created := h.store.Add(book)
+	created, err := h.store.Add(book)
+	if err != nil {
+		if errors.Is(err, core.ErrDuplicateBook) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
 	writeJSON(w, http.StatusCreated, created)
 }
 
@@ -113,27 +123,39 @@ func (h *Handler) handleReturnBook(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleFormCreateBook(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
-		http.Error(w, "ошибка чтения формы", http.StatusBadRequest)
+		h.renderPage(w, http.StatusBadRequest, "ошибка чтения формы")
 		return
 	}
 
 	year, err := strconv.Atoi(r.FormValue("year"))
 	if err != nil {
-		http.Error(w, "некорректный год", http.StatusBadRequest)
+		h.renderPage(w, http.StatusBadRequest, "некорректный год")
 		return
 	}
 
 	book, err := core.ValidateAndBuildBook(r.FormValue("title"), r.FormValue("author"), year)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		h.renderPage(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	h.store.Add(book)
+	if _, err := h.store.Add(book); err != nil {
+		if errors.Is(err, core.ErrDuplicateBook) {
+			h.renderPage(w, http.StatusConflict, err.Error())
+			return
+		}
+		h.renderPage(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (h *Handler) handlePage(w http.ResponseWriter, r *http.Request) {
+	h.renderPage(w, http.StatusOK, "")
+}
+
+func (h *Handler) renderPage(w http.ResponseWriter, statusCode int, formError string) {
 	tmplBytes, err := os.ReadFile(h.htmlPath)
 	if err != nil {
 		http.Error(w, "не удалось загрузить шаблон", http.StatusInternalServerError)
@@ -143,17 +165,19 @@ func (h *Handler) handlePage(w http.ResponseWriter, r *http.Request) {
 	books := h.store.List("", "")
 	var itemsBuilder strings.Builder
 	for _, b := range books {
-		// ошибка 4: нет html.EscapeString(b.Title) и html.EscapeString(b.Author).
-		// пользовательский ввод вставляется в HTML напрямую.
+		safeTitle := html.EscapeString(b.Title)
+		safeAuthor := html.EscapeString(b.Author)
 		itemsBuilder.WriteString(fmt.Sprintf(
-			"<li>%s — %s (%d) [%s]</li>\n",
-			b.Title, b.Author, b.Year, b.Status,
+			"<li>%s — %s (%d)</li>\n",
+			safeTitle, safeAuthor, b.Year,
 		))
 	}
 
 	page := strings.Replace(string(tmplBytes), "{{BOOKS_ITEMS}}", itemsBuilder.String(), 1)
+	page = strings.Replace(page, "{{ERROR_MESSAGE}}", html.EscapeString(formError), 1)
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
+	w.WriteHeader(statusCode)
 	_, _ = w.Write([]byte(page))
 }
 

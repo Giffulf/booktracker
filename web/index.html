@@ -5,8 +5,9 @@
   <title>Book Tracker — Библиотека</title>
   <style>
     body { font-family: Arial, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; }
-    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     input, button { padding: 8px 10px; }
+    .form-error { color: #b91c1c; font-size: 14px; margin-bottom: 18px; min-height: 18px; }
     ul { list-style: none; padding: 0; }
     li { padding: 8px; border-bottom: 1px solid #ddd; }
   </style>
@@ -20,6 +21,7 @@
     <input type="number" name="year" placeholder="Год" value="2020" required />
     <button type="submit">Добавить</button>
   </form>
+  <div class="form-error">{{ERROR_MESSAGE}}</div>
 
   <h2>Список книг</h2>
   <ul>
@@ -27,3 +29,4 @@
   </ul>
 </body>
 </html>
+
